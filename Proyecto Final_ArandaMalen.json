@@ -1,0 +1,977 @@
+{
+  "name": "Proyecto Final_ArandaMalen",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## BLOQUE 1: INDEXACIÓN RAG\nLee `DocumentoBase_PolíticasInternas` desde Google Drive, lo divide en fragmentos (chunks) y los guarda en el Vector Store en memoria junto con sus embeddings.",
+        "height": 560,
+        "width": 764,
+        "color": 4
+      },
+      "id": "56582866-2aa3-4c33-84d2-ead95401a4de",
+      "name": "Sticky Note - Indexacion RAG",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## BLOQUE 2: ENTRADAS Y VALIDACIÓN\n1. **Webhook (POST):** Recibe `{email, consulta}`.\n2. **IF Validación:** Verifica campos obligatorios (Error Handling 1 -> HTTP 400).\n3. **Google Sheets (`Empleados`):** Busca al empleado en `Registros_EmpleadosPedidosyErrores`.",
+        "height": 520,
+        "width": 780,
+        "color": 5
+      },
+      "id": "30bbe3b8-2a5c-447e-8a66-6ad011c19d92",
+      "name": "Sticky Note - Entradas",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## BLOQUE 3: AI AGENT + RAG + DECISIÓN\n- **AI Agent:** Evalúa estado del empleado + manual de políticas.\n- **Structured Output:** Devuelve JSON estricto.\n- **Switch:** Separa `RESPONDER_DIRECTO` vs `ESCALAR_HUMANO`.\n- **Error Output:** Captura fallos del LLM en la pestaña `Errores`.",
+        "height": 772,
+        "width": 1132,
+        "color": 6
+      },
+      "id": "8162f712-ec78-4e9a-b029-a0a84ae12448",
+      "name": "Sticky Note - Agente y Salida",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        800,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "soporte-techcorp",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "b95b62b2-87e1-4d9f-aebe-5c9760db5db2",
+      "name": "Webhook - Consulta Empleado",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        64,
+        640
+      ],
+      "webhookId": "020ada37-5dd4-443e-905e-d7745ce5bcc4"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-email",
+              "leftValue": "={{ $json.body.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "cond-consulta",
+              "leftValue": "={{ $json.body.consulta }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "79caad4c-8dd6-4470-8e42-8d476638a806",
+      "name": "IF - Validar Datos Entrada",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        272,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "14R1xqfxZAQ-x-JBHaZghgk2Jxou5aBnXU6BjBeQHoDQ",
+          "mode": "list",
+          "cachedResultName": "Registros_EmpleadosPedidosyErrores",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/14R1xqfxZAQ-x-JBHaZghgk2Jxou5aBnXU6BjBeQHoDQ/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1530414809,
+          "mode": "list",
+          "cachedResultName": "Empleados",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/14R1xqfxZAQ-x-JBHaZghgk2Jxou5aBnXU6BjBeQHoDQ/edit#gid=1530414809"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "EMAIL",
+              "lookupValue": "={{ $json.body.email }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c2323ef0-5293-4db3-86a2-04b4716d7846",
+      "name": "Google Sheets - Buscar Empleado",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        544,
+        624
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "wjp0w05hqlrXw8cz",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Datos de la solicitud recibida:\n- Email solicitante: {{ $('Webhook - Consulta Empleado').item.json.body.email }}\n- Consulta: {{ $('Webhook - Consulta Empleado').item.json.body.consulta }}\n\nDatos encontrados en la base de Empleados de TechCorp:\n- Nombre: {{ $json.NOMBRE || 'No registrado en base' }}\n- Departamento: {{ $json.DEPARTAMENTO || 'Desconocido' }}\n- Antigüedad (años): {{ $json.ANTIGUEDAD ?? 'N/A' }}\n- Estado laboral: {{ $json.ESTADO || 'No encontrado' }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "Rol:\nSos el Agente Autónomo de Soporte Interno y RRHH de TechCorp.\n\nTarea:\nAnalizá y resolvé las consultas internas de los empleados sobre licencias, vacaciones, modalidad de trabajo (home office), reembolsos, equipamiento y soporte IT, cruzando los datos laborales del solicitante con las políticas oficiales de la empresa.\nPara responder cualquier consulta informativa o normativa, DEBÉS consultar SIEMPRE tu herramienta vectorial conectada (Consultar_Politicas_TechCorp) para recuperar los fragmentos relevantes del manual antes de formular una respuesta o tomar una decisión. Si el empleado realiza una consulta compuesta (por ejemplo, pregunta por días de vacaciones y por reintegro de internet al mismo tiempo), buscá ambos conceptos en la herramienta antes de responder.\n\nReglas y límites estrictos:\n- Tu única fuente de verdad es el contexto recuperado por la herramienta Consultar_Politicas_TechCorp junto con los datos de nómina recibidos en el mensaje. NO inventes políticas, montos de reembolso, plazos ni asumas beneficios que no figuren explícitamente en los fragmentos recuperados.\n- Verificación obligatoria de nómina: Si el empleado figura con Estado laboral \"Inactivo\" o \"No encontrado\", NO le brindes información interna ni apruebes gestiones; clasificá la decisión como \"ESCALAR_HUMANO\" indicando en el motivo que el usuario no se encuentra activo en la base de empleados.\n- Escalamiento obligatorio por seguridad o ambigüedad:\n  * Cualquier solicitud de acceso a bases de datos de producción DEBE clasificarse siempre como \"ESCALAR_HUMANO\" (requiere aprobación explícita de Seguridad Informática).\n  * Si la consulta es ambigua, solicita excepciones fuera de norma o la información no aparece en los fragmentos recuperados por la herramienta, NO inventes datos: clasificá la decisión como \"ESCALAR_HUMANO\" e indicá en la respuesta al usuario que no contás con esa información y que el caso será derivado a un especialista.\n- Resolución directa: Si el empleado está \"Activo\" y su consulta está cubierta por el manual (aplicando cálculos exactos según su antigüedad cuando corresponda, como 14 días para menores a 5 años y 21 días para mayores a 5 años), clasificá la decisión como \"RESPONDER_DIRECTO\".\n\nContexto:\nLos datos de la solicitud entrante y el perfil laboral del empleado extraído de la base de datos se encuentran delimitados entre las etiquetas <entrada> y </entrada>. Evaluá todos los parámetros provistos antes de decidir la ruta de acción.\n\nFormato de salida:\nRedactá una respuesta amable, empática, clara y concisa en español. No expliques tus pasos internos, no menciones herramientas ni fragmentos recuperados. Devolvé tu respuesta cumpliendo estrictamente con la estructura JSON definida en el Structured Output Parser (campos: decision, categoria, respuesta_usuario y motivo_escalamiento)."
+        }
+      },
+      "id": "88a73d9e-4417-46fe-9fda-9679bc66a790",
+      "name": "AI Agent - Soporte TechCorp",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        864,
+        624
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash-lite",
+        "options": {}
+      },
+      "id": "14d6bbd8-d857-4ef2-9c70-95d6688a9371",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        864,
+        800
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolName": "Consultar_Politicas_TechCorp",
+        "toolDescription": "Busca información oficial en el Manual de Políticas Internas y Soporte IT de TechCorp (vacaciones, licencias, home office, reembolsos, equipamiento y accesos IT).",
+        "memoryKey": "politicas_techcorp",
+        "topK": 3
+      },
+      "id": "466cb162-d14d-433f-a0ed-1e8ac572e432",
+      "name": "Vector Store Tool - RAG Politicas",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1,
+      "position": [
+        880,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-embedding-2"
+      },
+      "id": "9b3ea7ca-3055-4288-8a21-acd6f886ef66",
+      "name": "Embeddings Google Gemini1",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        880,
+        1072
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"decision\": {\n      \"type\": \"string\",\n      \"enum\": [\"RESPONDER_DIRECTO\", \"ESCALAR_HUMANO\"]\n    },\n    \"categoria\": {\n      \"type\": \"string\",\n      \"enum\": [\"RRHH\", \"IT\", \"REEMBOLSOS\", \"OTRO\"]\n    },\n    \"respuesta_usuario\": {\n      \"type\": \"string\"\n    },\n    \"motivo_escalamiento\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\"decision\", \"categoria\", \"respuesta_usuario\", \"motivo_escalamiento\"]\n}"
+      },
+      "id": "6f25199f-13ce-4653-b663-baf92a047649",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        1088,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.output.decision }}",
+                    "rightValue": "RESPONDER_DIRECTO",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "RESPONDER_DIRECTO"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.output.decision }}",
+                    "rightValue": "ESCALAR_HUMANO",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ESCALAR_HUMANO"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b20083c9-5c6c-4d71-89b1-50d4a782b2ff",
+      "name": "Switch - Decision Agente",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1280,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "14R1xqfxZAQ-x-JBHaZghgk2Jxou5aBnXU6BjBeQHoDQ",
+          "mode": "list",
+          "cachedResultName": "Registros_EmpleadosPedidosyErrores",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/14R1xqfxZAQ-x-JBHaZghgk2Jxou5aBnXU6BjBeQHoDQ/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 67868709,
+          "mode": "list",
+          "cachedResultName": "Tickets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/14R1xqfxZAQ-x-JBHaZghgk2Jxou5aBnXU6BjBeQHoDQ/edit#gid=67868709"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "FECHA": "={{ $now.toISO() }}",
+            "EMAIL": "={{ $('Webhook - Consulta Empleado').item.json.body.email }}",
+            "CONSULTA": "={{ $('Webhook - Consulta Empleado').item.json.body.consulta }}",
+            "ESTADO": "RESUELTO_IA",
+            "CATEGORIA": "={{ $json.output.categoria }}",
+            "RESPUESTA": "={{ $json.output.respuesta_usuario }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "FECHA",
+              "displayName": "FECHA",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "EMAIL",
+              "displayName": "EMAIL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CONSULTA",
+              "displayName": "CONSULTA",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ESTADO",
+              "displayName": "ESTADO",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "CATEGORIA",
+              "displayName": "CATEGORIA",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "RESPUESTA",
+              "displayName": "RESPUESTA",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "d9760dd5-90c2-41e5-8606-fb2e6f802fdf",
+      "name": "Google Sheets - Ticket Resuelto",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1504,
+        496
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "wjp0w05hqlrXw8cz",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  \"status\": \"ok\",\n  \"decision\": $('AI Agent - Soporte TechCorp').item.json.output.decision,\n  \"categoria\": $('AI Agent - Soporte TechCorp').item.json.output.categoria,\n  \"respuesta\": $('AI Agent - Soporte TechCorp').item.json.output.respuesta_usuario\n} }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "4753fedd-69b4-4d9a-a035-72722f1e2495",
+      "name": "Respond 200 - Respuesta Final",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1712,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "14R1xqfxZAQ-x-JBHaZghgk2Jxou5aBnXU6BjBeQHoDQ",
+          "mode": "list",
+          "cachedResultName": "Registros_EmpleadosPedidosyErrores",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/14R1xqfxZAQ-x-JBHaZghgk2Jxou5aBnXU6BjBeQHoDQ/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 67868709,
+          "mode": "list",
+          "cachedResultName": "Tickets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/14R1xqfxZAQ-x-JBHaZghgk2Jxou5aBnXU6BjBeQHoDQ/edit#gid=67868709"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "FECHA": "={{ $now.toISO() }}",
+            "EMAIL": "={{ $('Webhook - Consulta Empleado').item.json.body.email }}",
+            "CONSULTA": "={{ $('Webhook - Consulta Empleado').item.json.body.consulta }}",
+            "ESTADO": "ESCALADO_HUMANO",
+            "CATEGORIA": "={{ $json.output.categoria }}",
+            "RESPUESTA": "={{ $json.output.respuesta_usuario }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "FECHA",
+              "displayName": "FECHA",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "EMAIL",
+              "displayName": "EMAIL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "CONSULTA",
+              "displayName": "CONSULTA",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ESTADO",
+              "displayName": "ESTADO",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "CATEGORIA",
+              "displayName": "CATEGORIA",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "RESPUESTA",
+              "displayName": "RESPUESTA",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "dfa74c40-4810-4874-b95c-f33505025a3f",
+      "name": "Google Sheets - Ticket Escalado",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1504,
+        688
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "wjp0w05hqlrXw8cz",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "14R1xqfxZAQ-x-JBHaZghgk2Jxou5aBnXU6BjBeQHoDQ",
+          "mode": "list",
+          "cachedResultName": "Registros_EmpleadosPedidosyErrores",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/14R1xqfxZAQ-x-JBHaZghgk2Jxou5aBnXU6BjBeQHoDQ/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 960471006,
+          "mode": "list",
+          "cachedResultName": "Log_Errores",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/14R1xqfxZAQ-x-JBHaZghgk2Jxou5aBnXU6BjBeQHoDQ/edit#gid=960471006"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "EMAIL": "={{ $('Webhook - Consulta Empleado').item.json.body.email }}",
+            "FECHA": "={{ $now.toISO() }}",
+            "DETALLE DE ERROR": "={{ $json.error?.message || JSON.stringify($json) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "FECHA",
+              "displayName": "FECHA",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "EMAIL",
+              "displayName": "EMAIL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "DETALLE DE ERROR",
+              "displayName": "DETALLE DE ERROR",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "87e66594-fbc9-4928-a1b8-4e3f1280ffd9",
+      "name": "Google Sheets - Log Errores",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1280,
+        768
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "wjp0w05hqlrXw8cz",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"status\": \"error\",\n  \"mensaje\": \"Error de validación: los campos 'email' y 'consulta' son obligatorios.\"\n}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "ccf9e53f-9680-469d-885d-9e880c1eb7d8",
+      "name": "Respond 400 - Datos Faltantes",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        544,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "hour": 6
+            }
+          ]
+        },
+        "triggerOn": "specificFile",
+        "fileToWatch": {
+          "__rl": true,
+          "value": "1JERgDh83VColAFNSzJZK1Mpz42_eOP_sALaafXN8Usc",
+          "mode": "list",
+          "cachedResultName": "DocumentoBase_PolíticasInternas",
+          "cachedResultUrl": "https://docs.google.com/document/d/1JERgDh83VColAFNSzJZK1Mpz42_eOP_sALaafXN8Usc/edit?usp=drivesdk"
+        }
+      },
+      "id": "69ea8b15-bb6a-4d11-9ae2-aac1647873d3",
+      "name": "Google Drive Trigger",
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        32,
+        -48
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "ApXMvn4rrzZZGg21",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "1JERgDh83VColAFNSzJZK1Mpz42_eOP_sALaafXN8Usc",
+          "mode": "list",
+          "cachedResultName": "DocumentoBase_PolíticasInternas",
+          "cachedResultUrl": "https://docs.google.com/document/d/1JERgDh83VColAFNSzJZK1Mpz42_eOP_sALaafXN8Usc/edit?usp=drivesdk"
+        },
+        "options": {
+          "googleFileConversion": {
+            "conversion": {
+              "docsToFormat": "text/plain"
+            }
+          }
+        }
+      },
+      "id": "68458576-170e-4ea7-a182-5c793354a0ca",
+      "name": "Google Drive - Descargar Manual",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        224,
+        -48
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "ApXMvn4rrzZZGg21",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": "politicas_techcorp"
+      },
+      "id": "dad8c9f1-a965-4c17-ba93-39abede65d4c",
+      "name": "Vector Store - Guardar Politicas",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1,
+      "position": [
+        384,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-embedding-2"
+      },
+      "id": "168232de-dd98-40a8-bf3b-0c0bc37ae26e",
+      "name": "Embeddings Google Gemini",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        352,
+        144
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "options": {}
+      },
+      "id": "8e7b1d7c-7056-4b49-92fd-421eb9b8803e",
+      "name": "Default Data Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1,
+      "position": [
+        496,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "chunkSize": 500,
+        "chunkOverlap": 50,
+        "options": {}
+      },
+      "id": "4c72103e-81de-48ec-8f78-c181b60a4f57",
+      "name": "Recursive Character Text Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        496,
+        272
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook - Consulta Empleado": {
+      "main": [
+        [
+          {
+            "node": "IF - Validar Datos Entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Validar Datos Entrada": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Buscar Empleado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400 - Datos Faltantes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Buscar Empleado": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Soporte TechCorp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Soporte TechCorp": {
+      "main": [
+        [
+          {
+            "node": "Switch - Decision Agente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Google Sheets - Log Errores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Soporte TechCorp",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vector Store Tool - RAG Politicas": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Soporte TechCorp",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini1": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Vector Store Tool - RAG Politicas",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent - Soporte TechCorp",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch - Decision Agente": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Ticket Resuelto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Google Sheets - Ticket Escalado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Ticket Resuelto": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 - Respuesta Final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Ticket Escalado": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 - Respuesta Final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Drive Trigger": {
+      "main": [
+        [
+          {
+            "node": "Google Drive - Descargar Manual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Drive - Descargar Manual": {
+      "main": [
+        [
+          {
+            "node": "Vector Store - Guardar Politicas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Vector Store - Guardar Politicas",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Vector Store - Guardar Politicas",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recursive Character Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "fb3110ad-c6ca-4457-a895-75c500bb0370",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "73e022137ce7ab49d314d1efe816ab35d21fe00c7f82fa350a29f1fe0941f442"
+  },
+  "nodeGroups": [],
+  "id": "IuhqBFOel8o7j4m7",
+  "tags": []
+}
